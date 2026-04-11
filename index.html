@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Task Manager</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  font-family: 'Segoe UI', 'Courier New', monospace;
+  background: #0a0a0f;
+  color: #e0e0e0;
+  overflow-x: hidden;
+}
+
+/* Animated Grid Background */
+.grid-bg {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 0;
+  perspective: 500px;
+}
+
+.grid-plane {
+  position: absolute;
+  width: 200%;
+  height: 200%;
+  top: -50%;
+  left: -50%;
+  background-image:
+    linear-gradient(rgba(0, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 50px 50px;
+  animation: gridScroll 20s linear infinite;
+  transform: rotateX(45deg);
+}
+
+@keyframes gridScroll {
+  0% { transform: rotateX(45deg) translateY(0); }
+  100% { transform: rotateX(45deg) translateY(50px); }
+}
+
+/* Scanline Effect */
+.scanline {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0, 0, 0, 0.03) 2px,
+    rgba(0, 0, 0, 0.03) 4px
+  );
+}
+
+/* Floating Glitch Lines */
+.glitch-line {
+  position: fixed;
+  height: 2px;
+  z-index: 1;
+  pointer-events: none;
+  animation: glitchMove var(--gl-duration) ease-in-out infinite;
+  opacity: 0;
+}
+
+@keyframes glitchMove {
+  0%, 100% { opacity: 0; transform: translateX(0); }
+  10% { opacity: 0.6; }
+  20% { opacity: 0; }
+  50% { opacity: 0; }
+  55% { opacity: 0.4; }
+  60% { opacity: 0; }
+}
+
+/* Main Container */
+.container {
+  position: relative;
+  z-index: 10;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 30px 20px;
+  animation: bootUp 1s ease forwards;
+}
+
+@keyframes bootUp {
+  from { opacity: 0; }
+  10% { opacity: 0; }
+  100% { opacity: 1; }
+}
+#gridCanvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Header */
+.header {
+  text-align: center;
+  margin-bottom: 30px;
+  position: relative;
+}
+
+.header h1 {
+  font-size: 28px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 6px;
+  position: relative;
+  display: inline-block;
+}
+
+.header h1 .main-text {
+  background: linear-gradient(90deg, #0ff, #f0f, #ff0, #0ff);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: neonShift 4s linear infinite;
+}
+
+@keyframes neonShift {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+
+.header h1::before,
+.header h1::after {
+  content: attr(data-text);
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: linear-gradient(90deg, #0ff, #f0f, #ff0, #0ff);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: neonShift 4s linear infinite;
+}
+
+.header h1::before {
+  animation-delay: 0.1s;
+  clip-path: inset(0 0 60% 0);
+  opacity: 0.8;
+}
+
+.header h1::after {
+  animation-delay: -0.1s;
+  clip-path: inset(60% 0 0 0);
+  opacity: 0.8;
+}
+
+.header .subtitle {
+  color: rgba(0, 255, 255, 0.4);
+  font-size: 11px;
+  letter-spacing: 4px;
+  margin-top: 8px;
+  text-transform: uppercase;
+}
+
+/* Progress Bar */
+.progress-container {
+  margin-bottom: 24px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 10px;
+  padding: 16px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.progress-label {
+  font-size: 12px;
+  color: rgba(0, 255, 255, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+.progress-percent {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0ff;
+}
+
+.progress-bar {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0ff, #f0f);
+  border-radius: 3px;
+  transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+}
+
+.progress-fill::after {
+  content: '';
+  position: absolute;
+  top: 0; right: 0;
+  width: 20px; height: 100%;
+  background: rgba(255, 255, 255, 0.4);
+  filter: blur(4px);
+  animation: progressGlow 1.5s ease-in-out infinite;
+}
+
+@keyframes progressGlow {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+/* Add Task Area */
+.add-task-area {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.task-input {
+  flex: 1;
+  min-width: 200px;
+  padding: 14px 18px;
+  background: rgba(0, 255, 255, 0.03);
+  border: 1px solid rgba(0, 255, 255, 0.15);
+  border-radius: 10px;
+  color: #e0e0e0;
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  transition: all 0.3s ease;
+}
+
+.task-input::placeholder {
+  color: rgba(0, 255, 255, 0.25);
+}
+
+.task-input:focus {
+  border-color: rgba(0, 255, 255, 0.5);
+  box-shadow: 0 0 15px rgba(0, 255, 255, 0.1), inset 0 0 15px rgba(0, 255, 255, 0.03);
+}
+
+.priority-select {
+  padding: 14px 12px;
+  background: rgba(0, 255, 255, 0.03);
+  border: 1px solid rgba(0, 255, 255, 0.15);
+  border-radius: 10px;
+  color: #e0e0e0;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 30px;
+  background-image: url("image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%230ff' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+.priority-select:focus {
+  border-color: rgba(0, 255, 255, 0.5);
+}
+
+.priority-select option {
+  background: #0a0a0f;
+  color: #e0e0e0;
+}
+
+.add-btn {
+  padding: 14px 28px;
+  background: linear-gradient(135deg, rgba(0,255,255,0.15), rgba(255,0,255,0.15));
+  border: 1px solid rgba(0, 255, 255, 0.3);
+  border-radius: 10px;
+  color: #0ff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  transition: all 0.3s ease;
+  font-family: inherit;
+}
+
+.add-btn:hover {
+  background: linear-gradient(135deg, rgba(0,255,255,0.25), rgba(255,0,255,0.25));
+  box-shadow: 0 0 25px rgba(0, 255, 255, 0.2);
+  transform: translateY(-2px);
+}
+
+.add-btn:active {
+  transform: scale(0.97);
+}
+
+/* Category Tabs */
+.category-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.cat-tab {
+  padding: 7px 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.3);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: inherit;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.cat-tab:hover {
+  border-color: rgba(0, 255, 255, 0.3);
+  color: rgba(0, 255, 255, 0.6);
+}
+
+.cat-tab.active {
+  border-color: rgba(0, 255, 255, 0.5);
+  color: #0ff;
+  background: rgba(0, 255, 255, 0.08);
+  box-shadow: 0 0 10px rgba(0, 255, 255, 0.1);
+}
+
+/* Task List */
+.task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.task-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  border-left: 3px solid var(--priority-color);
+  border-radius: 8px;
+  transition: all 0.3s ease;
+  animation: taskAppear 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 0;
+  transform: translateY(10px);
+  position: relative;
+  overflow: hidden;
+}
+
+.task-item::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: linear-gradient(90deg, var(--priority-color), transparent);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.task-item:hover::before {
+  opacity: 0.05;
+}
+
+@keyframes taskAppear {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.task-item.removing {
+  animation: taskRemove 0.35s ease forwards;
+}
+
+@keyframes taskRemove {
+  to {
+    opacity: 0;
+    transform: translateX(80px);
+    max-height: 0;
+    padding: 0;
+    border: 0;
+    margin: 0;
+  }
+}
+
+.task-item.done {
+  opacity: 0.4;
+  border-left-color: rgba(255, 255, 255, 0.1);
+}
+
+.task-item.done .task-title {
+  text-decoration: line-through;
+  color: rgba(255, 255, 255, 0.25);
+}
+
+.task-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--priority-color);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.3s ease;
+  position: relative;
+  z-index: 2;
+}
+
+.task-check:hover {
+  box-shadow: 0 0 10px var(--priority-color);
+}
+
+.task-check.checked {
+  background: var(--priority-color);
+}
+
+.task-check.checked::after {
+  content: '✓';
+  color: #0a0a0f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.task-content {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  z-index: 2;
+}
+
+.task-title {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.85);
+  transition: all 0.3s ease;
+  word-break: break-word;
+}
+
+.task-meta {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+  align-items: center;
+}
+
+.task-priority-tag {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 600;
+}
+
+.tag-high {
+  background: rgba(255, 71, 87, 0.15);
+  color: #ff4757;
+  border: 1px solid rgba(255, 71, 87, 0.2);
+}
+
+.tag-medium {
+  background: rgba(255, 165, 0, 0.15);
+  color: #ffa500;
+  border: 1px solid rgba(255, 165, 0, 0.2);
+}
+
+.tag-low {
+  background: rgba(0, 255, 136, 0.15);
+  color: #00ff88;
+  border: 1px solid rgba(0, 255, 136, 0.2);
+}
+
+.task-category {
+  font-size: 10px;
+  color: rgba(0, 255, 255, 0.3);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.task-date {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.15);
+}
+
+.task-actions {
+  display: flex;
+  gap: 4px;
+  position: relative;
+  z-index: 2;
+}
+
+.task-action-btn {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.15);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 6px;
+  transition: all 0.3s ease;
+  line-height: 1;
+}
+
+.task-action-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.task-action-btn.delete:hover {
+  color: #ff4757;
+  background: rgba(255, 71, 87, 0.1);
+}
+
+/* Empty State */
+.empty-state {
+  text-align: center;
+  padding: 50px 20px;
+  color: rgba(0, 255, 255, 0.2);
+}
+
+.empty-state .icon {
+  font-size: 40px;
+  margin-bottom: 12px;
+}
+
+.empty-state p {
+  font-size: 13px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+/* Responsive */
+@media (max-width: 500px) {
+  .container { padding: 20px 12px; }
+  .header h1 { font-size: 20px; letter-spacing: 3px; }
+  .add-task-area { flex-direction: column; }
+  .task-input { min-width: 100%; }
+  .add-btn { width: 100%; }
+  .task-item { padding: 12px 12px; gap: 10px; }
+  .task-date { display: none; }
+  .grid-plane { background-size: 30px 30px; }
+}
+
+@media (min-width: 768px) {
+  .container { padding-top: 40px; }
+}
+</style>
+</head>
+<body>
+
+<div class="grid-bg">
+  <div class="grid-plane"></div>
+</div>
+<div class="scanline"></div>
+
+<div class="container">
+  <div class="header">
+    <h1 data-text="NEON TASKS"><span class="main-text">NEON TASKS</span></h1>
+    <div class="subtitle">// system.task.manager v2.0</div>
+  </div>
+
+  <div class="progress-container">
+    <div class="progress-header">
+      <span class="progress-label">Completion Rate</span>
+      <span class="progress-percent" id="progressPercent">0%</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+    </div>
+  </div>
+
+  <div class="add-task-area">
+    <input type="text" class="task-input" id="taskInput" placeholder="Enter new task..." maxlength="150" />
+    <select class="priority-select" id="prioritySelect">
+      <option value="high">🔴 High</option>
+      <option value="medium" selected>🟡 Medium</option>
+      <option value="low">🟢 Low</option>
+    </select>
+    <button class="add-btn" onclick="addTask()">+ Add</button>
+  </div>
+
+  <div class="category-tabs">
+    <button class="cat-tab active" onclick="setCategory('all', this)">All</button>
+    <button class="cat-tab" onclick="setCategory('work', this)">Work</button>
+    <button class="cat-tab" onclick="setCategory('personal', this)">Personal</button>
+    <button class="cat-tab" onclick="setCategory('health', this)">Health</button>
+    <button class="cat-tab" onclick="setCategory('learning', this)">Learning</button>
+  </div>
+
+  <div class="task-list" id="taskList"></div>
+</div>
+
+<script>
+// Generate glitch lines
+for (let i = 0; i < 6; i++) {
+  const line = document.createElement('div');
+  line.className = 'glitch-line';
+  line.style.top = Math.random() * 100 + '%';
+  line.style.left = '0';
+  line.style.width = (100 + Math.random() * 200) + 'px';
+  line.style.background = `rgba(0, 255, 255, ${0.1 + Math.random() * 0.3})`;
+  line.style.setProperty('--gl-duration', (5 + Math.random() * 10) + 's');
+  line.style.animationDelay = (Math.random() * 8) + 's';
+  document.body.appendChild(line);
+}
+
+let tasks = JSON.parse(localStorage.getItem('neonTasks') || '[]');
+let currentCategory = 'all';
+
+const taskInput = document.getElementById('taskInput');
+const prioritySelect = document.getElementById('prioritySelect');
+
+taskInput.addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') addTask();
+});
+
+function saveTasks() {
+  localStorage.setItem('neonTasks', JSON.stringify(tasks));
+}
+
+function addTask() {
+  const text = taskInput.value.trim();
+  if (!text) {
+    taskInput.style.borderColor = 'rgba(255,71,87,0.6)';
+    setTimeout(() => { taskInput.style.borderColor = ''; }, 800);
+    return;
+  }
+
+  tasks.unshift({
+    id: Date.now(),
+    text,
+    priority: prioritySelect.value,
+    category: 'work',
+    done: false,
+    date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  });
+
+  taskInput.value = '';
+  saveTasks();
+  renderTasks();
+}
+
+function toggleTask(id) {
+  const task = tasks.find(t => t.id === id);
+  if (task) task.done = !task.done;
+  saveTasks();
+  renderTasks();
+}
+
+function deleteTask(id) {
+  const el = document.querySelector(`[data-task-id="${id}"]`);
+  if (el) {
+    el.classList.add('removing');
+    setTimeout(() => {
+      tasks = tasks.filter(t => t.id !== id);
+      saveTasks();
+      renderTasks();
+    }, 350);
+  }
+}
+
+function setCategory(cat, btn) {
+  currentCategory = cat;
+  document.querySelectorAll('.cat-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTasks();
+}
+
+function getPriorityColor(p) {
+  switch (p) {
+    case 'high': return '#ff4757';
+    case 'medium': return '#ffa500';
+    case 'low': return '#00ff88';
+  }
+}
+
+function getFilteredTasks() {
+  if (currentCategory === 'all') return tasks;
+  return tasks.filter(t => t.category === currentCategory);
+}
+
+function renderTasks() {
+  const filtered = getFilteredTasks();
+  const total = tasks.length;
+  const done = tasks.filter(t => t.done).length;
+  const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+
+  document.getElementById('progressPercent').textContent = percent + '%';
+  document.getElementById('progressFill').style.width = percent + '%';
+
+  if (filtered.length === 0) {
+    document.getElementById('taskList').innerHTML = `
+      <div class="empty-state">
+        <div class="icon">⚡</div>
+        <p>No tasks found</p>
+      </div>
+    `;
+    return;
+  }
+
+  document.getElementById('taskList').innerHTML = filtered.map((task, i) => {
+    const color = getPriorityColor(task.priority);
+    return `
+      <div class="task-item ${task.done ? 'done' : ''}" data-task-id="${task.id}"
+           style="--priority-color: ${color}; animation-delay: ${i * 0.06}s">
+        <div class="task-check ${task.done ? 'checked' : ''}"
+             style="--priority-color: ${color}"
+             onclick="toggleTask(${task.id})"></div>
+        <div class="task-content">
+          <div class="task-title">${escapeHtml(task.text)}</div>
+          <div class="task-meta">
+            <span class="task-priority-tag tag-${task.priority}">${task.priority}</span>
+            <span class="task-category">${task.category}</span>
+            <span class="task-date">${task.date}</span>
+          </div>
+        </div>
+        <div class="task-actions">
+          <button class="task-action-btn delete" onclick="deleteTask(${task.id})" title="Delete">🗑</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+<!-- Replace existing .grid-plane with this -->
+
+
+const canvas = document.getElementById('gridCanvas');
+const ctx = canvas.getContext('2d');
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let mouse = { x: -1000, y: -1000 };
+
+window.addEventListener('mousemove', (e) => {
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+});
+
+window.addEventListener('resize', () => {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+});
+
+const gridSize = 50;
+let offset = 0;
+
+function drawGrid() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  ctx.strokeStyle = 'rgba(0, 255, 255, 0.05)';
+  ctx.lineWidth = 1;
+  
+  // Vertical lines
+  for (let x = 0; x < canvas.width; x += gridSize) {
+    let dist = Math.abs(mouse.x - x);
+    let intensity = Math.max(0.05, 1 - dist / 150);
+    
+    ctx.strokeStyle = `rgba(0, 255, 255, ${intensity * 0.1})`;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+    ctx.stroke();
+  }
+  
+  // Horizontal lines (scrolling)
+  for (let y = offset; y < canvas.height; y += gridSize) {
+    let dist = Math.abs(mouse.y - y);
+    let intensity = Math.max(0.05, 1 - dist / 150);
+    
+    ctx.strokeStyle = `rgba(0, 255, 255, ${intensity * 0.1})`;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(canvas.width, y);
+    ctx.stroke();
+  }
+  
+  // Draw mouse ripple
+  ctx.strokeStyle = 'rgba(0, 255, 255, 0.2)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(mouse.x, mouse.y, 30, 0, Math.PI * 2);
+  ctx.stroke();
+  
+  offset += 0.5;
+  if (offset >= gridSize) offset = 0;
+  
+  requestAnimationFrame(drawGrid);
+}
+
+drawGrid();
+
+
+renderTasks();
+</script>
+<canvas id="gridCanvas"></canvas>
+</body>
+</html>
